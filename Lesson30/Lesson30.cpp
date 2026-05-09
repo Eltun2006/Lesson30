@@ -1,113 +1,153 @@
-﻿#include <iostream>
+#include <iostream>
 #include <cstdlib>
 #include <ctime>
 using namespace std;
 
-const int SIZE = 10;
+class Position {
+public:
+    int x, y;
+    Position(int x = 0, int y = 0) : x(x), y(y) {}
+    bool operator==(const Position& other) const {
+        return x == other.x && y == other.y;
+    }
+};
 
-int playerX = 0, playerY = 0;
-int box1X, box1Y;
-int box2X, box2Y;
+class Box {
+public:
+    Position pos;
+    bool inCorner;
 
-bool isCorner(int x, int y) {
-    return (x == 0 && y == 0) || (x == 0 && y == SIZE - 1) ||
-        (x == SIZE - 1 && y == 0) || (x == SIZE - 1 && y == SIZE - 1);
-}
+    Box(int x, int y) : pos(x, y), inCorner(false) {}
 
-void drawBoard() {
-    for (int i = 0; i < SIZE; i++) {
-        for (int j = 0; j < SIZE; j++) {
-            if (i == playerX && j == playerY)
-                cout << "@ ";
-            else if ((i == box1X && j == box1Y) || (i == box2X && j == box2Y))
-                cout << "X ";
-            else if (isCorner(i, j))
-                cout << "* ";
-            else
-                cout << ". ";
+    bool tryMove(int dx, int dy, Position blockedBy) {
+        int nx = pos.x + dx;
+        int ny = pos.y + dy;
+        if (nx < 0 || nx >= 10 || ny < 0 || ny >= 10) return false;
+        if (nx == blockedBy.x && ny == blockedBy.y) return false;
+        pos.x = nx;
+        pos.y = ny;
+        return true;
+    }
+};
+
+class Player {
+public:
+    Position pos;
+
+    Player() : pos(0, 0) {}
+
+    void move(int dx, int dy) {
+        pos.x += dx;
+        pos.y += dy;
+    }
+
+    bool getInput(int& dx, int& dy) {
+        char ch;
+        cout << "Hereket (w/a/s/d): ";
+        cin >> ch;
+        dx = 0; dy = 0;
+        if (ch == 'w') dx = -1;
+        else if (ch == 's') dx = 1;
+        else if (ch == 'a') dy = -1;
+        else if (ch == 'd') dy = 1;
+        else return false;
+        return true;
+    }
+};
+
+class Game {
+private:
+    const int SIZE = 10;
+    Player player;
+    Box box1;
+    Box box2;
+
+    bool isCorner(int x, int y) {
+        return (x == 0 && y == 0) || (x == 0 && y == SIZE-1) ||
+               (x == SIZE-1 && y == 0) || (x == SIZE-1 && y == SIZE-1);
+    }
+
+    void draw() {
+        cout << "\n";
+        for (int i = 0; i < SIZE; i++) {
+            for (int j = 0; j < SIZE; j++) {
+                Position cur(i, j);
+                if (cur == player.pos)
+                    cout << "@ ";
+                else if (cur == box1.pos)
+                    cout << "X ";
+                else if (cur == box2.pos)
+                    cout << "X ";
+                else if (isCorner(i, j))
+                    cout << "* ";
+                else
+                    cout << ". ";
+            }
+            cout << "\n";
         }
         cout << "\n";
     }
-    cout << "\n";
-}
+
+    bool checkWin() {
+        return isCorner(box1.pos.x, box1.pos.y) &&
+               isCorner(box2.pos.x, box2.pos.y);
+    }
+
+    void handleMove(int dx, int dy) {
+        int nx = player.pos.x + dx;
+        int ny = player.pos.y + dy;
+
+        if (nx < 0 || nx >= SIZE || ny < 0 || ny >= SIZE) {
+            cout << "Otaqdan cixirsan!\n";
+            return;
+        }
+
+        Position next(nx, ny);
+
+        if (next == box1.pos) {
+            if (box1.tryMove(dx, dy, box2.pos))
+                player.move(dx, dy);
+        } else if (next == box2.pos) {
+            if (box2.tryMove(dx, dy, box1.pos))
+                player.move(dx, dy);
+        } else {
+            player.move(dx, dy);
+        }
+    }
+
+public:
+    Game() : box1(3, 3), box2(6, 6) {}
+
+    void start() {
+        cout << "=== QUTU OYUNU ===\n";
+        cout << "@ - sen  X - qutu  * - kunc\n";
+        cout << "Hər iki qutuyu kuncə apar!\n";
+        draw();
+
+        while (true) {
+            int dx, dy;
+            if (!player.getInput(dx, dy)) {
+                cout << "Yalniz w/a/s/d!\n";
+                continue;
+            }
+
+            handleMove(dx, dy);
+            draw();
+
+            if (checkWin()) {
+                cout << "QAZANDIN! Her iki qutu kuncde!\n";
+                break;
+            }
+        }
+
+        cout << "\nCikmaq ucun Enter...\n";
+        cin.ignore();
+        cin.get();
+    }
+};
 
 int main() {
-    srand(time(0));
-
-    box1X = 3; box1Y = 3;
-    box2X = 6; box2Y = 6;
-
-    cout << "=== QUTU OYUNU ===" << "\n";
-    cout << "@ - sen, X - qutu, * - kunc" << "\n";
-    cout << "Hereketler: w(yuxari) s(asagi) a(sol) d(sag)" << "\n";
-    cout << "Hər iki qutuyu kuncə aparsan qazan!" << "\n\n";
-
-    drawBoard();
-
-    char move;
-
-    while (true) {
-        cout << "Hereket (w/a/s/d): ";
-        cin >> move;
-
-        int newX = playerX;
-        int newY = playerY;
-
-        if (move == 'w') 
-            newX--;
-        else if (move == 's')
-            newX++;
-        else if (move == 'a') 
-            newY--;
-        else if (move == 'd') 
-            newY++;
-        else {
-            cout << "Yalniz w/a/s/d bas!" << "\n";
-            continue;
-        }
-
-        if (newX < 0 || newX >= SIZE || newY < 0 || newY >= SIZE) {
-            cout << "Otaqdan cixirsan!" << "\n";
-            continue;
-        }
-
-        bool moved = false;
-
-        if (newX == box1X && newY == box1Y) {
-            int bx = box1X + (newX - playerX);
-            int by = box1Y + (newY - playerY);
-            if (bx >= 0 && bx < SIZE && by >= 0 && by < SIZE && !(bx == box2X && by == box2Y)) {
-                box1X = bx; box1Y = by;
-                playerX = newX; playerY = newY;
-                moved = true;
-            }
-        }
-        else if (newX == box2X && newY == box2Y) {
-            int bx = box2X + (newX - playerX);
-            int by = box2Y + (newY - playerY);
-            if (bx >= 0 && bx < SIZE && by >= 0 && by < SIZE && !(bx == box1X && by == box1Y)) {
-                box2X = bx; box2Y = by;
-                playerX = newX; playerY = newY;
-                moved = true;
-            }
-        }
-        else {
-            playerX = newX; playerY = newY;
-            moved = true;
-        }
-
-        cout << "\n";
-        drawBoard();
-
-        if (isCorner(box1X, box1Y) && isCorner(box2X, box2Y)) {
-            cout << "QAZANDIN! Her iki qutu kuncde!" << "\n";
-            break;
-        }
-    }
-
-    cout << "\nCikmaq ucun Enter bas...";
-    cin.ignore();
-    cin.get();
-
+    Game game;
+    game.start();
     return 0;
 }
